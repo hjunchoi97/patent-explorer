@@ -1,0 +1,13 @@
+{
+  "name": "patent-explorer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "기존 특허 내용을 넣으면 관련 기술을 찾아주는 API + 웹사이트 (Vercel)",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0"
+  }
+}

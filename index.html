@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>특허 기술 탐색기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f6f7fb; --card: #ffffff; --text: #1d2433; --muted: #5d6679;
+    --line: #e3e6ee; --accent: #3b5bdb; --accent-soft: #edf1ff; --warn: #b35c00; --warn-soft: #fff4e5;
+    --err: #c92a2a; --err-soft: #fff0f0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151c; --card: #1b2029; --text: #e7eaf0; --muted: #9aa3b5;
+      --line: #2c3340; --accent: #8ea6ff; --accent-soft: #232b45; --warn: #ffb35c; --warn-soft: #3a2a14;
+      --err: #ff8a8a; --err-soft: #3a1c1c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Noto Sans KR", system-ui, sans-serif; line-height: 1.6;
+  }
+  main { max-width: 880px; margin: 0 auto; padding: 40px 16px 64px; }
+  h1 { font-size: 1.8rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 28px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; margin-bottom: 16px; }
+  label { font-weight: 700; display: block; margin-bottom: 8px; }
+  textarea {
+    width: 100%; min-height: 170px; resize: vertical; padding: 12px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit;
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  .hint { color: var(--muted); font-size: .9rem; }
+  .count { margin-left: auto; color: var(--muted); font-size: .85rem; }
+  button {
+    font: inherit; border-radius: 10px; border: 1px solid var(--line); cursor: pointer;
+    padding: 8px 14px; background: var(--card); color: var(--text);
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; padding: 10px 20px; }
+  @media (prefers-color-scheme: dark) { button.primary { color: #10131a; } }
+  button:disabled { opacity: .55; cursor: wait; }
+  .chip { font-size: .85rem; padding: 6px 12px; }
+  .status { padding: 12px 16px; border-radius: 10px; margin-bottom: 16px; }
+  .status.err { background: var(--err-soft); color: var(--err); }
+  .status.warn { background: var(--warn-soft); color: var(--warn); }
+  .status.loading { background: var(--accent-soft); color: var(--accent); }
+  h2 { font-size: 1.15rem; margin: 0 0 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+  .item { border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  .item b { display: block; margin-bottom: 4px; }
+  .item p { margin: 0; color: var(--muted); font-size: .92rem; }
+  .tag { display: inline-block; font-size: .75rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); margin-bottom: 6px; }
+  .code { font-family: ui-monospace, Consolas, monospace; font-weight: 700; }
+  .kw { display: flex; flex-wrap: wrap; gap: 6px; }
+  .kw a, .kw span { font-size: .88rem; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--text); text-decoration: none; }
+  .kw a:hover { border-color: var(--accent); color: var(--accent); }
+  footer { color: var(--muted); font-size: .85rem; margin-top: 28px; }
+  footer a { color: var(--accent); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🔎 특허 기술 탐색기</h1>
+  <p class="sub">이미 공개된 특허의 초록이나 청구항을 붙여넣으면, 그 특허를 이루는 핵심 기술과 관련 기술을 찾아 드려요.</p>
+
+  <div class="card">
+    <label for="patent">기존 특허 내용 (초록 또는 대표 청구항)</label>
+    <textarea id="patent" placeholder="예) Google Patents나 KIPRIS에서 특허를 찾아 '요약(Abstract)' 부분을 복사해 붙여넣으세요."></textarea>
+    <div class="row">
+      <span class="hint">예시로 채우기:</span>
+      <button class="chip" data-sample="unlock">밀어서 잠금 해제</button>
+      <button class="chip" data-sample="qr">QR 코드</button>
+      <button class="chip" data-sample="pagerank">페이지랭크</button>
+      <span class="count" id="count">0자</span>
+    </div>
+    <div class="row">
+      <button class="primary" id="go">관련 기술 찾기</button>
+      <span class="hint">분석에는 10~30초 정도 걸려요.</span>
+    </div>
+  </div>
+
+  <div id="status" class="status" hidden></div>
+
+  <section id="result" hidden>
+    <div class="card">
+      <h2 id="title"></h2>
+      <p id="summary" style="margin:0"></p>
+    </div>
+    <div class="card">
+      <h2>🧩 핵심 기술 요소</h2>
+      <div class="grid" id="core"></div>
+    </div>
+    <div class="card">
+      <h2>🌐 관련 기술</h2>
+      <div class="grid" id="related"></div>
+    </div>
+    <div class="card">
+      <h2>🏷️ 예상 CPC 분류코드</h2>
+      <div class="grid" id="cpc"></div>
+    </div>
+    <div class="card">
+      <h2>🔑 선행기술 검색 키워드</h2>
+      <p class="hint" style="margin-top:0">영어 키워드를 누르면 Google Patents 검색 결과가 열려요.</p>
+      <div class="kw" id="kw-en"></div>
+      <div class="kw" id="kw-ko" style="margin-top:8px"></div>
+    </div>
+  </section>
+
+  <footer>
+    이 사이트는 직접 만든 API <a href="/api/related" target="_blank">/api/related</a>를 불러와서 결과를 보여줍니다.
+    AI 분석 결과는 참고용이며, 실제 특허 판단은 전문가 검토가 필요해요.
+  </footer>
+</main>
+
+<script>
+  const SAMPLES = {
+    unlock: "(US 8,046,721 요약을 바탕으로 정리) 터치 감지 디스플레이를 가진 기기는 잠금 상태에서 사용자 인터페이스와의 의도하지 않은 상호작용을 막는다. 기기는 디스플레이에 잠금 해제 이미지를 표시하고, 사용자가 디스플레이를 접촉한 채 잠금 해제 이미지를 미리 정해진 경로를 따라 이동시키는 등 미리 정해진 제스처를 수행하면 기기를 잠금 해제 상태로 전환한다. 제스처 진행 정도에 따라 시각적 단서를 함께 표시하여 사용자에게 잠금 해제 방법을 안내할 수 있다.",
+    qr: "(US 5,726,435 요약을 바탕으로 정리) 광학적으로 판독 가능한 2차원 코드로서, 정사각형 셀들이 가로·세로 행렬로 배열되어 데이터를 나타낸다. 코드의 세 모서리에는 위치 검출 패턴이 배치되어 있으며, 이 패턴은 어느 방향으로 주사해도 동일한 명암 비율을 가지므로 판독 장치가 코드의 위치·크기·회전 각도를 빠르게 찾아낼 수 있다. 이를 통해 고속으로 정확하게 많은 양의 데이터를 판독할 수 있다.",
+    pagerank: "(US 6,285,999 요약을 바탕으로 정리) 하이퍼링크로 서로 연결된 문서 데이터베이스에서 각 문서(노드)에 순위를 매기는 방법. 어떤 문서의 순위는 그 문서를 가리키는 다른 문서들의 순위에 기초하여 계산되며, 각 인용 문서의 기여도는 그 문서가 가진 외부 링크 수로 나누어 정규화된다. 이 계산을 반복하여 순위 값을 수렴시키고, 이렇게 얻은 순위를 검색 결과의 정렬 등에 활용한다."
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const ta = $("patent");
+  const updateCount = () => { $("count").textContent = ta.value.trim().length + "자"; };
+  ta.addEventListener("input", updateCount);
+
+  document.querySelectorAll("[data-sample]").forEach((btn) => {
+    btn.addEventListener("click", () => { ta.value = SAMPLES[btn.dataset.sample]; updateCount(); });
+  });
+
+  function showStatus(kind, msg) {
+    const s = $("status");
+    s.className = "status " + kind;
+    s.textContent = msg;
+    s.hidden = !msg;
+  }
+
+  function el(tag, attrs = {}, children = []) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "text") n.textContent = v; else n.setAttribute(k, v);
+    }
+    children.forEach((c) => n.appendChild(c));
+    return n;
+  }
+
+  function fillGrid(id, items, render) {
+    const box = $(id);
+    box.replaceChildren(...items.map(render));
+  }
+
+  function render(r) {
+    $("title").textContent = r.title_guess || "분석 결과";
+    $("summary").textContent = r.summary;
+
+    fillGrid("core", r.core_technologies, (t) =>
+      el("div", { class: "item" }, [el("b", { text: t.name }), el("p", { text: t.description })]));
+
+    fillGrid("related", r.related_technologies, (t) =>
+      el("div", { class: "item" }, [
+        el("span", { class: "tag", text: t.relation }),
+        el("b", { text: t.name }),
+        el("p", { text: t.description }),
+      ]));
+
+    fillGrid("cpc", r.cpc_codes, (c) =>
+      el("div", { class: "item" }, [el("b", { class: "code", text: c.code }), el("p", { text: c.title })]));
+
+    $("kw-en").replaceChildren(...(r.search_links || []).map((l) =>
+      el("a", { href: l.url, target: "_blank", rel: "noopener", text: "🔗 " + l.keyword })));
+    $("kw-ko").replaceChildren(...r.search_keywords.ko.map((k) => el("span", { text: k })));
+
+    $("result").hidden = false;
+  }
+
+  $("go").addEventListener("click", async () => {
+    const text = ta.value.trim();
+    if (text.length < 50) { showStatus("err", "특허 내용을 50자 이상 넣어 주세요."); return; }
+
+    $("go").disabled = true;
+    $("result").hidden = true;
+    showStatus("loading", "⏳ 특허를 분석하고 있어요...");
+
+    try {
+      const res = await fetch("/api/related", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || "알 수 없는 오류가 났어요.");
+
+      render(data.result);
+      if (!data.result.looks_like_patent) showStatus("warn", "⚠️ " + data.result.input_note);
+      else showStatus("", "");
+    } catch (e) {
+      showStatus("err", "❌ " + e.message);
+    } finally {
+      $("go").disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
